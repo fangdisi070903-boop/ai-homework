@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: venv install test eval verify run reset clean
+.PHONY: venv install test eval verify run reset llm-smoke clean
 
 venv:
 	python3 -m venv .venv
@@ -23,6 +23,9 @@ run:
 
 reset:
 	$(PY) scripts/reset_data.py
+
+llm-smoke:
+	$(PY) scripts/llm_smoke.py
 
 clean:
 	rm -rf .venv .pytest_cache

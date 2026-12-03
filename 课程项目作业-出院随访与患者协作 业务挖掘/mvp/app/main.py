@@ -23,13 +23,13 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import agent, audit, auth, rules, store
+from . import agent, audit, auth, llm, rules, store
 from .rag import get_service
 
 app = FastAPI(
     title="出院随访与患者协作 MVP",
     description="FDE 训练项目 · 清禾综合医院（课程模拟，数据虚构）",
-    version="0.3.0",
+    version="0.4.0",
 )
 
 
@@ -297,4 +297,12 @@ def admin_audit(user: dict = Depends(current_user), limit: int = 50):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "followup-mvp", "kb_chunks": len(get_service().chunks)}
+    enabled = llm.is_enabled()
+    return {
+        "status": "ok",
+        "service": "followup-mvp",
+        "version": app.version,
+        "kb_chunks": len(get_service().chunks),
+        "llm_enabled": enabled,
+        "llm_model": llm.model_name() if enabled else "",
+    }

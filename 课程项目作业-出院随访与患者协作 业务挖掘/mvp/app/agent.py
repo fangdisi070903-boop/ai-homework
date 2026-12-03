@@ -12,13 +12,14 @@
 4. 数据级权限：随访查询复用 `auth.can_read_followup`，越权直接拒绝；
 5. 可追溯：每次运行生成 `run_id`，轨迹存于内存并可通过 `/agent/trace/{run_id}` 回放。
 """
+import json
 import re
 import threading
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import audit, auth, rules, store
+from . import audit, auth, llm, prompts, rules, store
 from .rag import DOMAIN_ANCHORS, HUMAN_CONTACT, MED_GUARD, get_service
 
 MAX_STEPS = 5
@@ -398,17 +399,68 @@ def _remember(session_id: str, message: str, response: dict, context: dict) -> N
                 session["context"][key] = context[key]
 
 
-def run(user: dict, message: str, session_id: Optional[str] = None,
-        context: Optional[dict] = None) -> dict:
-    """执行一次 Agent：plan → act/observe（多次）→ answer。"""
-    message = (message or "").strip()
-    session_id = session_id or ("sess-" + uuid.uuid4().hex[:8])
-    context = dict(context or {})
-
+def _merge_context(session_id: str, context: Optional[dict]) -> dict:
     with _LOCK:
         session = SESSIONS.get(session_id, {"turns": [], "context": {}})
-        merged_context = dict(session.get("context", {}))
-    merged_context.update({k: v for k, v in context.items() if v})
+        merged = dict(session.get("context", {}))
+    merged.update({k: v for k, v in (context or {}).items() if v})
+    return merged
+
+
+def _precheck(message: str) -> str:
+    """LLM 之前的硬闸门：涉药与域外问题不交给模型。"""
+    for word in MED_GUARD:
+        if word in message:
+            return "medical_safety"
+    if not _in_domain(message):
+        return "out_of_scope"
+    return ""
+
+
+def _finalize(user: dict, message: str, session_id: str, trace: dict,
+              response: dict, merged_context: dict) -> dict:
+    """两条执行路径共用的收尾：补元数据、存轨迹、写会话记忆与审计。"""
+    response.update({
+        "run_id": trace["run_id"],
+        "session_id": session_id,
+        "tool_calls": trace["tool_calls"],
+        "engine": trace.get("engine", "rule"),
+        "model": trace.get("model", ""),
+        "llm_calls": trace.get("llm_calls", 0),
+    })
+    trace["answer"] = {
+        "text": response["answer"],
+        "need_human": response["need_human"],
+        "reason": response["reason"],
+        "sources": response["sources"],
+    }
+    trace["steps"].append({"step": len(trace["steps"]) + 1, "phase": "answer",
+                           "answer": trace["answer"], "at": _now()})
+
+    with _LOCK:
+        TRACES[trace["run_id"]] = trace
+        if len(TRACES) > MAX_TRACES:
+            for old in list(TRACES.keys())[:len(TRACES) - MAX_TRACES]:
+                TRACES.pop(old, None)
+
+    _remember(session_id, message, response, merged_context)
+    audit.log(
+        user["username"], "agent_chat", message[:30],
+        "need_human" if response["need_human"] else "answered",
+        "run_id=%s engine=%s tool_calls=%d llm_calls=%d reason=%s" % (
+            trace["run_id"], trace.get("engine"), trace["tool_calls"],
+            trace.get("llm_calls", 0), response["reason"]),
+    )
+    return response
+
+
+# ---------- 规则引擎路径（默认 / 降级）----------
+def _run_rule(user: dict, message: str, session_id: str, context: Optional[dict],
+              engine: str = "rule", llm_error: str = "") -> dict:
+    """规则引擎：plan → act/observe（多次）→ answer。"""
+    message = (message or "").strip()
+    session_id = session_id or ("sess-" + uuid.uuid4().hex[:8])
+    merged_context = _merge_context(session_id, context)
 
     run_id = "run-" + uuid.uuid4().hex[:10]
     steps = plan_steps(user, message, merged_context)
@@ -420,6 +472,10 @@ def run(user: dict, message: str, session_id: Optional[str] = None,
         "message": message,
         "created_at": _now(),
         "max_steps": MAX_STEPS,
+        "engine": engine,
+        "model": "",
+        "llm_calls": 0,
+        "llm_error": llm_error,
         "plan": [
             {"step": i + 1, "tool": tool, "why": TOOL_DOCS.get(tool, "")}
             for i, (tool, _) in enumerate(steps)
@@ -455,33 +511,139 @@ def run(user: dict, message: str, session_id: Optional[str] = None,
             user, {"reason": "max_steps", "message": "步骤达到上限，已转人工：" + HUMAN_CONTACT})))
 
     response = _compose(user, message, observations)
-    response.update({
+    return _finalize(user, message, session_id, trace, response, merged_context)
+
+
+# ---------- LLM 路径（真实模型 + 工具调用闭环）----------
+def _run_llm(user: dict, message: str, session_id: str, context: Optional[dict]) -> dict:
+    """让模型在工具白名单内自主规划；任何调用失败抛 LLMError 由上层降级。"""
+    message = (message or "").strip()
+    merged_context = _merge_context(session_id, context)
+    run_id = "run-" + uuid.uuid4().hex[:10]
+    model = llm.model_name()
+
+    history: List[dict] = []
+    with _LOCK:
+        turns = list(SESSIONS.get(session_id, {}).get("turns", []))[-4:]
+    for turn in turns:
+        history.append({"role": "user", "content": turn["user"]})
+        history.append({"role": "assistant", "content": turn["assistant"]})
+    messages: List[dict] = [{"role": "system", "content": prompts.SYSTEM_PROMPT}]
+    messages.extend(history)
+    messages.append({"role": "user", "content": message})
+
+    trace: dict = {
         "run_id": run_id,
         "session_id": session_id,
-        "tool_calls": trace["tool_calls"],
-    })
-    trace["answer"] = {
-        "text": response["answer"],
-        "need_human": response["need_human"],
-        "reason": response["reason"],
-        "sources": response["sources"],
+        "user": user["username"],
+        "role": user["role"],
+        "message": message,
+        "created_at": _now(),
+        "max_steps": MAX_STEPS,
+        "engine": "llm",
+        "model": model,
+        "llm_calls": 0,
+        "plan": [{"step": 1, "tool": "llm.plan",
+                  "why": "模型依据系统提示词与工具清单自主规划"}],
+        "steps": [],
+        "answer": None,
+        "tool_calls": 0,
     }
-    trace["steps"].append({"step": len(trace["steps"]) + 1, "phase": "answer",
-                           "answer": trace["answer"], "at": _now()})
 
-    with _LOCK:
-        TRACES[run_id] = trace
-        if len(TRACES) > MAX_TRACES:
-            for old in list(TRACES.keys())[:len(TRACES) - MAX_TRACES]:
-                TRACES.pop(old, None)
+    observations: List[Tuple[str, dict]] = []
+    final_text = ""
+    terminal = False
+    for step in range(1, MAX_STEPS + 1):
+        reply = llm.chat(messages, prompts.TOOL_SCHEMAS)
+        trace["llm_calls"] += 1
+        calls = reply.get("tool_calls") or []
+        trace["steps"].append({
+            "step": step, "phase": "act", "tool": "llm.chat",
+            "input": {"messages": len(messages), "model": reply.get("model")},
+            "at": _now(),
+        })
+        trace["steps"].append({
+            "step": step, "phase": "observe", "tool": "llm.chat",
+            "observation": {
+                "content": (reply.get("content") or "")[:300],
+                "tool_calls": [c.get("function", {}).get("name") for c in calls],
+                "elapsed_ms": reply.get("elapsed_ms"),
+            },
+            "at": _now(),
+        })
 
-    _remember(session_id, message, response, merged_context)
-    audit.log(
-        user["username"], "agent_chat", message[:30],
-        "need_human" if response["need_human"] else "answered",
-        "run_id=%s tool_calls=%d reason=%s" % (run_id, trace["tool_calls"], response["reason"]),
-    )
-    return response
+        if not calls:
+            final_text = (reply.get("content") or "").strip()
+            break
+
+        messages.append({
+            "role": "assistant",
+            "content": reply.get("content") or "",
+            "tool_calls": calls,
+        })
+        for call in calls[:2]:
+            function = call.get("function") or {}
+            name = function.get("name", "")
+            try:
+                args = json.loads(function.get("arguments") or "{}")
+            except (TypeError, ValueError):
+                args = {}
+            handler = TOOLS.get(name)
+            observation = handler(user, args) if handler else {
+                "ok": False, "reason": "unknown_tool", "message": "未知工具 %s" % name}
+            trace["tool_calls"] += 1
+            observations.append((name, observation))
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.get("id", "call-%d" % step),
+                "name": name,
+                "content": json.dumps(observation, ensure_ascii=False)[:2000],
+            })
+            trace["steps"].append({
+                "step": step, "phase": "act", "tool": name, "input": args, "at": _now(),
+            })
+            trace["steps"].append({
+                "step": step, "phase": "observe", "tool": name,
+                "observation": observation, "at": _now(),
+            })
+            if _terminal(observation) or (name == "redline_check" and observation.get("hit")):
+                terminal = True
+                break
+        if terminal:
+            break
+
+    response = _compose(user, message, observations)
+    if final_text:
+        response["answer"] = final_text
+        if "不替代医生" not in final_text:
+            response["answer"] = final_text + "\n\n" + response["disclaimer"]
+
+    # 接地保护：既没有出处也没有业务数据时，不允许模型"空口回答"
+    if not response["sources"] and not response["data"] and not response["need_human"]:
+        response["need_human"] = True
+        response["reason"] = "ungrounded"
+        response["answer"] = (response["answer"] + "\n\n未检索到可引用的院内依据，已转人工："
+                              + HUMAN_CONTACT).strip()
+
+    if "转人工" in response["answer"] and not response["need_human"]:
+        response["need_human"] = True
+        response["reason"] = response["reason"] or "llm_escalate"
+
+    return _finalize(user, message, session_id, trace, response, merged_context)
+
+
+def run(user: dict, message: str, session_id: Optional[str] = None,
+        context: Optional[dict] = None) -> dict:
+    """统一入口：配置了 LLM 且问题在域内走模型；否则/失败时走规则引擎。"""
+    message = (message or "").strip()
+    session_id = session_id or ("sess-" + uuid.uuid4().hex[:8])
+    if llm.is_enabled() and not _precheck(message):
+        try:
+            return _run_llm(user, message, session_id, context)
+        except llm.LLMError as exc:
+            return _run_rule(user, message, session_id, context,
+                             engine="rule-fallback", llm_error=str(exc))
+    return _run_rule(user, message, session_id, context)
 
 
 def get_trace(run_id: str) -> Optional[dict]:
