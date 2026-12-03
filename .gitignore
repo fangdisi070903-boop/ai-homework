@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 本地配置与密钥
+.env
+*.local
+
+# 运行期产物
+data/audit.jsonl
+*.log
+*.bak
+
+# 系统文件
+.DS_Store
+Thumbs.db
