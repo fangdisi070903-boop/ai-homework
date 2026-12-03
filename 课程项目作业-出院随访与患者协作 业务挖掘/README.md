@@ -29,7 +29,7 @@
 | MVP 2 Harness | `mvp/harness/`：35 条评估用例，自动出报告 | 完成 |
 | MVP 3 知识库 RAG + LLM Wiki（知识图谱） | `mvp/app/rag.py` + `mvp/data/knowledge_base` + `mvp/data/kg_triples.csv` | 完成 |
 | MVP 4 权限：管理员(SaaS) / 用户(分层) | `mvp/app/auth.py`：管理员 / 医生 / 随访护士 / 患者四级 | 完成 |
-| MVP 5 智能体 | `mvp/app/agent.py`：plan→act→observe→answer、8 工具、轨迹回放 | 完成 |
+| MVP 5 智能体 | `mvp/app/agent.py` + `mvp/app/llm.py` + `mvp/app/prompts.py`：plan→act→observe→answer、8 工具、轨迹回放、规则 / LLM 双引擎 | 完成 |
 
 ---
 
@@ -58,10 +58,15 @@
 │   └── interviews.csv               访谈记录（表格）
 └── mvp/                             最小可运行闭环
     ├── requirements.txt
-    ├── Makefile                      make test / eval / verify / reset
+    ├── Makefile                      make test / eval / verify / reset / llm-smoke
+    ├── .env.example                 LLM 配置样例（默认关闭，规则引擎兜底）
+    ├── Dockerfile / docker-compose.yml  容器化部署（本机未验证构建）
+    ├── DEPLOY.md                    本地 / Docker / LLM 配置 / 演示命令 / 已知限制
     ├── app/
     │   ├── main.py                  FastAPI 路由（13 接口）
-    │   ├── agent.py                 智能体循环（plan→act→observe→answer）
+    │   ├── agent.py                 智能体循环（规则 / LLM 双引擎，plan→act→observe→answer）
+    │   ├── llm.py                   OpenAI 兼容 /chat/completions 客户端（超时 + 失败降级）
+    │   ├── prompts.py               系统提示词 + 8 个工具 schema
     │   ├── auth.py                  权限分层（REQ-05）
     │   ├── rules.py                 随访分层规则（REQ-01）
     │   ├── rag.py                   知识库检索 + 知识图谱（REQ-03）
@@ -69,6 +74,7 @@
     │   └── audit.py                 审计日志（REQ-06）
     ├── scripts/
     │   ├── verify.sh                一键验证（建环境 + pytest + harness + compileall）
+    │   ├── llm_smoke.py             配置 LLM 后跑一次真实调用闭环
     │   └── reset_data.py            恢复种子数据、清空本地审计
     ├── data/
     │   ├── users.json               演示账号
@@ -154,13 +160,25 @@
 
 `mvp/harness/cases.json` 共 **35 条**用例，分八类：检索正确性（12）、边界与医疗红线（5）、权限（6）、分层规则（3）、统计口径（1）、幂等（1）、异常强制校验（1）、智能体（6）。逐条与 REQ 的映射见 [05 §8](05-方案设计与测试评估.md)。
 
-### 4.5 智能体（v0.3.0 新增）
+### 4.5 智能体（v0.4.0：规则 + LLM 双引擎）
 
 - **显式循环**：先规划工具序列，再逐个执行并记录观测，最后组织答案；最多 5 步，超限降级转人工。
 - **8 个工具**：医疗红线检查、随访查询、任务列表、计划生成、统计、记录草稿、知识检索、转人工。
-- **安全边界**：红线检查永远第一步；随访查询复用数据级鉴权；`record_draft` 只出草稿不写库。
-- **可追溯**：每次运行返回 `run_id`，`GET /agent/trace/{run_id}` 可回放 `plan / act / observe / answer`；会话记忆保留最近 8 轮。
+- **双引擎**：默认走确定性规则引擎（无需密钥即可复现）；配置 `LLM_ENABLED=1` + `LLM_BASE_URL` 后走 OpenAI 兼容 `/chat/completions` 的真实工具调用，`LLM_API_KEY` / `LLM_MODEL` 可选。
+- **真实工具调用闭环**：模型返回 `tool_calls` → 服务端按白名单执行本地工具 → 以 `role=tool` 回填 → 最多 5 步后组织答案；答案无出处或无数据时标记 `need_human=true`。
+- **安全边界**：红线检查永远第一步（命中即停，不调用 LLM）；随访查询复用数据级鉴权；`record_draft` 只出草稿不写库；LLM 异常 / 超时自动降级到规则引擎，`engine` 字段如实标注 `rule` / `llm` / `rule-fallback`。
+- **可追溯**：每次运行返回 `run_id`，`GET /agent/trace/{run_id}` 可回放 `plan / act / observe / answer`，轨迹含 `engine` / `model` / `llm_calls`；会话记忆保留最近 8 轮。
 - **权限**：轨迹仅本人或管理员可看，越权返回 403 并写审计。
+
+配置示例：
+
+```bash
+export LLM_ENABLED=1
+export LLM_BASE_URL=https://api.openai.com/v1   # 任意 OpenAI 兼容网关
+export LLM_API_KEY=sk-...                       # 无鉴权网关可留空
+export LLM_MODEL=gpt-4o-mini
+.venv/bin/python scripts/llm_smoke.py           # 打印 engine / model / llm_calls / sources
+```
 
 示例：
 
@@ -184,7 +202,7 @@ python3 -m venv .venv
 # 2) 启动服务（http://127.0.0.1:8000/docs 可看交互式文档）
 .venv/bin/uvicorn app.main:app --reload
 
-# 3) 跑回归测试（13 条）
+# 3) 跑回归测试（16 条，含本地 HTTP stub 验证真实 LLM 调用与降级）
 .venv/bin/python -m pytest -q
 
 # 4) 跑 Harness 评估，生成 harness/report.json
@@ -192,7 +210,12 @@ python3 -m venv .venv
 
 # 5) 或一条命令跑完全部检查
 bash scripts/verify.sh        # 等价于 make verify
+
+# 6) 可选：配置 LLM_* 后跑一次真实模型闭环（详见 DEPLOY.md）
+.venv/bin/python scripts/llm_smoke.py
 ```
+
+Docker 与 LLM 配置、生产检查清单见 [mvp/DEPLOY.md](mvp/DEPLOY.md)；开源许可为 [MIT](../../LICENSE)。
 
 ### 5.1 演示账号
 
@@ -240,7 +263,8 @@ curl -s -X POST http://127.0.0.1:8000/qa \
 
 **验证类型必须如实标注**：以上属于 **模拟验证**（接口层，固定种子数据）。
 **口径说明**：`/stats/completion` 基于 12 条演示任务（其中心内科 9 条）计算，用于验证"口径一致 + 角色范围 + 计算正确"，**不等于** 01 文档中全院 Q3 基线 72.4%，两者不可直接比较。
-**未覆盖**：真实 HIS 只读接口联调、真实临床大模型调用、真实用户 UAT（阶段 07/08 内容）。
+**pytest 16 条**：接口 13 条 + 智能体 3 条（LLM 工具调用闭环、LLM 失败降级、红线问题不调用 LLM），其中 LLM 用例通过本地 HTTP stub 验证真实请求报文，**不代表已调用外部商用模型**。
+**未覆盖**：真实 HIS 只读接口联调、真实商用模型效果评估、真实用户 UAT（阶段 07/08 内容）。
 
 ---
 
@@ -253,7 +277,7 @@ curl -s -X POST http://127.0.0.1:8000/qa \
 | 03 需求定义 | 完成 | 03-现场调研分析.md（需求与验收） |
 | 04 方案设计 | 完成 | 05-方案设计与测试评估.md §2–§4（方案比较 / 权限矩阵 / ROI） |
 | 05 构建集成 | 完成 | 05 §5–§7 + `mvp/app` 可运行闭环 |
-| 06 测试评估 | 完成（模拟验证） | 05 §8–§10 + `mvp/harness/report.json`（35/35）+ 13 pytest |
+| 06 测试评估 | 完成（模拟验证） | 05 §8–§10 + `mvp/harness/report.json`（35/35）+ 16 pytest |
 | 07 客户试点 | 未开展 | 就绪清单、Runbook、验收表见 [07](07-试点交接与运营手册.md) |
 | 08 上线交接 | 未开展 | 三方签收与交接清单见 [07 §2](07-试点交接与运营手册.md) |
 | 09 运营迭代 | 未开展 | 30/60/90 指标见 [07 §4](07-试点交接与运营手册.md)；开发期迭代见 [06](06-迭代记录与版本说明.md) |
