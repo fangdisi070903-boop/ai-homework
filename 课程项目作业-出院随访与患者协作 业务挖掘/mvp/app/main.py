@@ -9,6 +9,8 @@
   POST /followups/{id}/records      录入随访结果（REQ-02/06，护士/医生/管理员）
   GET  /stats/completion            随访完成率（REQ-04，单一质控口径）
   POST /qa                          患者出院指导问答（REQ-03，带出处/转人工）
+  POST /agent/chat                  智能体对话：plan→act→observe→answer（REQ-03）
+  GET  /agent/trace/{run_id}        回放一次智能体运行的完整轨迹
   GET  /admin/users                 用户清单（REQ-05，仅管理员）
   GET  /admin/audit                 审计日志（REQ-06，仅管理员）
   GET  /health                      健康检查
@@ -21,13 +23,13 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import audit, auth, rules, store
+from . import agent, audit, auth, rules, store
 from .rag import get_service
 
 app = FastAPI(
     title="出院随访与患者协作 MVP",
     description="FDE 训练项目 · 清禾综合医院（课程模拟，数据虚构）",
-    version="0.1.0",
+    version="0.3.0",
 )
 
 
@@ -237,6 +239,31 @@ def qa(payload: QaIn, user: dict = Depends(current_user)):
         (result.get("reason") or "") + " confidence=" + str(result.get("confidence")),
     )
     return result
+
+
+# ---------- 智能体（plan → act → observe → answer）----------
+class AgentIn(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+    context: Optional[dict] = None
+
+
+@app.post("/agent/chat")
+def agent_chat(payload: AgentIn, user: dict = Depends(current_user)):
+    if not auth.can(user, "qa:use"):
+        raise HTTPException(status_code=403, detail="无问答权限")
+    return agent.run(user, payload.message, payload.session_id, payload.context)
+
+
+@app.get("/agent/trace/{run_id}")
+def agent_trace(run_id: str, user: dict = Depends(current_user)):
+    trace = agent.get_trace(run_id)
+    if not trace:
+        raise HTTPException(status_code=404, detail="运行轨迹不存在或已过期")
+    if user["role"] != "admin" and trace["user"] != user["username"]:
+        audit.log(user["username"], "agent_trace", run_id, "deny", "非本人轨迹")
+        raise HTTPException(status_code=403, detail="只能回放自己的运行轨迹")
+    return trace
 
 
 # ---------- 管理员 ----------

@@ -205,6 +205,47 @@ def main():
         print("[异常] %s 未接通未填后续动作 -> 期望 400 实际 %s" % (
             "PASS" if ok else "FAIL", bad.status_code))
 
+        # 8. 智能体循环（v0.3.0）：计划 → 工具 → 观测 → 答案，并要求轨迹可回放
+        for case in cases.get("agent", []):
+            headers = auth_headers(token_of(case["user"]))
+            resp = client.post("/agent/chat", json={"message": case["message"]}, headers=headers)
+            data = resp.json()
+            ok = resp.status_code == 200
+            detail = {"need_human": data.get("need_human"), "reason": data.get("reason")}
+
+            if "expect_need_human" in case:
+                ok = ok and data.get("need_human") == case["expect_need_human"]
+            if "expect_reason" in case:
+                ok = ok and data.get("reason") == case["expect_reason"]
+            if "expect_doc" in case:
+                docs = [s["doc"] for s in data.get("sources", [])]
+                detail["docs"] = docs[:2]
+                ok = ok and case["expect_doc"] in docs
+            if "expect_status" in case:
+                status = (data.get("data") or {}).get("status")
+                detail["status"] = status
+                ok = ok and status == case["expect_status"]
+            if "expect_plan_risk" in case:
+                risk = (data.get("data") or {}).get("risk_level")
+                detail["risk"] = risk
+                ok = ok and risk == case["expect_plan_risk"]
+            if case.get("expect_trace"):
+                trace = client.get(
+                    "/agent/trace/" + data.get("run_id", ""), headers=headers).json()
+                phases = {s.get("phase") for s in trace.get("steps", [])}
+                detail["phases"] = sorted(p for p in phases if p)
+                detail["tool_calls"] = trace.get("tool_calls")
+                ok = ok and {"act", "observe", "answer"} <= phases
+                ok = ok and (trace.get("tool_calls") or 0) >= 2
+
+            results.append({
+                "category": "agent", "id": case["id"], "pass": ok,
+                "message": case["message"], "detail": detail,
+            })
+            print("[智能体] %s %s need_human=%s reason=%s 工具调用=%s" % (
+                "PASS" if ok else "FAIL", case["id"], data.get("need_human"),
+                data.get("reason"), data.get("tool_calls")))
+
     finally:
         shutil.move(BACKUP_FILE, FOLLOWUP_FILE)
 
@@ -232,7 +273,8 @@ def main():
         print("%-12s %d/%d  %s%%" % (name, bucket["pass"], bucket["total"], bucket["rate"]))
     print("报告已写入:", REPORT_FILE)
 
-    critical = ["retrieval", "boundary", "permission", "plan", "stats", "idempotency", "exception"]
+    critical = ["retrieval", "boundary", "permission", "plan", "stats", "idempotency",
+                "exception", "agent"]
     failed = [r for r in results if not r["pass"]]
     print("=" * 78)
     print("总体结论:", "全部通过" if not failed else "存在 %d 项失败" % len(failed))

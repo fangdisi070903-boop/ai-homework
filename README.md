@@ -25,6 +25,10 @@
 | 六角色访谈记录与证据台账 | [02-调研记录.md](课程项目作业-出院随访与患者协作%20业务挖掘/02-调研记录.md) |
 | 现场流程还原、四来源收敛、需求与验收 | [03-现场调研分析.md](课程项目作业-出院随访与患者协作%20业务挖掘/03-现场调研分析.md) |
 | 方案设计、权限矩阵、ROI、测试评估 | [05-方案设计与测试评估.md](课程项目作业-出院随访与患者协作%20业务挖掘/05-方案设计与测试评估.md) |
+| 商业论证、KPI 树、RACI | [01A-商业论证与价值模型.md](课程项目作业-出院随访与患者协作%20业务挖掘/01A-商业论证与价值模型.md) |
+| 架构设计（C4 / ADR / NFR / 故障 / STRIDE） | [05A-架构设计说明书.md](课程项目作业-出院随访与患者协作%20业务挖掘/05A-架构设计说明书.md) |
+| 版本迭代、指标对比、缺陷闭环 | [06-迭代记录与版本说明.md](课程项目作业-出院随访与患者协作%20业务挖掘/06-迭代记录与版本说明.md) |
+| 试点就绪、交接、Runbook、30/60/90 | [07-试点交接与运营手册.md](课程项目作业-出院随访与患者协作%20业务挖掘/07-试点交接与运营手册.md) |
 | 可运行 MVP 代码 | [mvp/](课程项目作业-出院随访与患者协作%20业务挖掘/mvp) |
 
 ---
@@ -37,10 +41,11 @@
 | 调研记录.md（含 JSON / CSV） | [02-调研记录.md](课程项目作业-出院随访与患者协作%20业务挖掘/02-调研记录.md)、[interviews.json](课程项目作业-出院随访与患者协作%20业务挖掘/data/interviews.json)、[interviews.csv](课程项目作业-出院随访与患者协作%20业务挖掘/data/interviews.csv) | 完成 |
 | 现场调研分析.md | [03-现场调研分析.md](课程项目作业-出院随访与患者协作%20业务挖掘/03-现场调研分析.md) | 完成 |
 | 项目原有资料 4 份 | [04-项目原有资料/](课程项目作业-出院随访与患者协作%20业务挖掘/04-项目原有资料) | 完成 |
-| MVP · FastAPI | [mvp/app/main.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/app/main.py)（11 个接口） | 完成 |
-| MVP · Harness | [mvp/harness/](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/harness)（29 条用例 + 执行器 + 报告） | 完成 |
+| MVP · FastAPI | [mvp/app/main.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/app/main.py)（13 个接口） | 完成 |
+| MVP · Harness | [mvp/harness/](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/harness)（35 条用例 + 执行器 + 报告） | 完成 |
 | MVP · 知识库 RAG + 知识图谱 | [mvp/app/rag.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/app/rag.py)、[knowledge_base/](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/data/knowledge_base)、[kg_triples.csv](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/data/kg_triples.csv) | 完成（检索式，非大模型） |
 | MVP · 权限分层 | [mvp/app/auth.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/app/auth.py)（管理员 / 医生 / 随访护士 / 患者） | 完成 |
+| MVP · 智能体 | [mvp/app/agent.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/app/agent.py)（plan→act→observe→answer、8 工具、轨迹回放） | 完成 |
 
 ---
 
@@ -53,16 +58,21 @@ ai-homework/
     ├── README.md                     作业详细说明（接口表 / 运行方法 / 评估结果）
     ├── 00-作业总览与评分对照.md      要求 → 文件 → 证据索引（含课件 27 项任务落点）
     ├── 01-业务挖掘.md                STAGE 01
+    ├── 01A-商业论证与价值模型.md     不作为成本 / KPI 树 / 收益公式 / RACI
     ├── 02-调研记录.md                STAGE 02-1（6 角色访谈 / 5 个矛盾点 / 18 条证据）
     ├── 03-现场调研分析.md            STAGE 02-2、02-3、03（流程 / 四来源收敛 / REQ-01～06）
     ├── 04-项目原有资料/              现场原始资料 4 份 + 资料清单
     ├── 05-方案设计与测试评估.md      STAGE 04/05/06（方案比较 / 权限矩阵 / ROI / 测试结论）
+    ├── 05A-架构设计说明书.md         C4 / 时序 / ADR / NFR / 容量 / 故障 / STRIDE
+    ├── 06-迭代记录与版本说明.md      版本 / 指标对比 / 缺陷闭环 / CHANGELOG / 回滚
+    ├── 07-试点交接与运营手册.md      就绪清单 / 交接 / Runbook / 30-60-90 / 验收
     ├── data/                         访谈记录 JSON + CSV
     └── mvp/                          FastAPI 服务 + 知识库 + Harness + pytest
-        ├── app/                      main / auth / rules / rag / store / audit
+        ├── app/                      main / agent / auth / rules / rag / store / audit
+        ├── scripts/                  verify.sh / reset_data.py
         ├── data/                     演示账号、随访任务、知识库、知识图谱
         ├── harness/                  cases.json、run_eval.py、report.json
-        └── tests/                    test_api.py（7 条回归测试）
+        └── tests/                    test_api.py + test_agent.py（13 条回归测试）
 ```
 
 ---
@@ -75,9 +85,12 @@ cd "课程项目作业-出院随访与患者协作 业务挖掘/mvp"
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python -m pytest -q            # 期望：7 passed
-.venv/bin/python harness/run_eval.py     # 期望：29/29 通过，写入 harness/report.json
+.venv/bin/python -m pytest -q            # 期望：13 passed
+.venv/bin/python harness/run_eval.py     # 期望：35/35 通过，写入 harness/report.json
 .venv/bin/uvicorn app.main:app --reload  # 交互式文档：http://127.0.0.1:8000/docs
+
+# 一键跑完全部检查（含建环境、装依赖、compileall）
+bash scripts/verify.sh                   # 等价于 make verify
 ```
 
 演示账号：`admin_qh / admin123`（管理员）、`doctor_wang / doc123`（医生）、`nurse_zhou / nurse123`（随访护士）、`patient_li / pat123`（患者）。
@@ -88,8 +101,8 @@ python3 -m venv .venv
 
 | 项目 | 结果 | 说明 |
 | --- | --- | --- |
-| Harness 评估 | **29 / 29 通过（100%）** | 检索 12、边界与医疗红线 5、权限 6、分层规则 3、统计口径 1、幂等 1、异常校验 1；明细见 [report.json](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/harness/report.json) |
-| pytest 回归 | **7 passed** | [test_api.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/tests/test_api.py) |
+| Harness 评估 | **35 / 35 通过（100%）** | 检索 12、边界与医疗红线 5、权限 6、分层规则 3、统计口径 1、幂等 1、异常校验 1、智能体 6；明细见 [report.json](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/harness/report.json) |
+| pytest 回归 | **13 passed** | [test_api.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/tests/test_api.py) + [test_agent.py](课程项目作业-出院随访与患者协作%20业务挖掘/mvp/tests/test_agent.py) |
 | 验证类型 | **模拟验证（接口层）** | 固定代码快照 + 固定评估集，可复现 |
 | 未覆盖 | 真实 HIS 联调、真实临床模型调用、真实用户 UAT | 属阶段 07/08 内容，未伪造结果 |
 
@@ -104,10 +117,10 @@ python3 -m venv .venv
 | 03 需求定义 | 完成 | 03-现场调研分析.md |
 | 04 方案设计 | 完成 | 05 §2–§4 |
 | 05 构建集成 | 完成 | 05 §5–§7 + `mvp/app` |
-| 06 测试评估 | 完成（模拟验证） | 05 §8–§10 + `mvp/harness/report.json` |
-| 07 客户试点 | 未开展 | 启动条件与退出信号见 05 §12 |
-| 08 上线交接 | 未开展 | 交接清单模板见 05 §12 |
-| 09 运营迭代 | 未开展 | 30/60/90 天指标草案见 05 §12 |
+| 06 测试评估 | 完成（模拟验证） | 05 §8–§10 + `mvp/harness/report.json`（35/35）+ 13 pytest |
+| 07 客户试点 | 未开展 | 就绪清单、Runbook、验收表见 07 |
+| 08 上线交接 | 未开展 | 三方签收与交接清单见 07 §2 |
+| 09 运营迭代 | 未开展 | 30/60/90 指标见 07 §4；开发期迭代见 06 |
 
 ---
 
@@ -115,7 +128,8 @@ python3 -m venv .venv
 
 - 知识库为 4 份院内资料的检索式实现，回答是原文摘录而非生成式内容。
 - 数据为虚构种子数据，未接真实 HIS，不能证明真实环境可用。
-- 超时与降级两类异常未在代码中实现，接入外部服务时需补 timeout / 重试 / 熔断。
+- Agent 已实现步数上限降级；外部调用的超时 / 重试 / 熔断仍未实现，接入时需补齐。
+- Agent 意图识别基于关键词，复杂多轮能力有限；试点后按未命中问题再评估 LLM 规划。
 - ROI 为估算，收益归因未经验证，不作为投资承诺。
 
 完整清单见 [00-作业总览与评分对照.md §6](课程项目作业-出院随访与患者协作%20业务挖掘/00-作业总览与评分对照.md)。

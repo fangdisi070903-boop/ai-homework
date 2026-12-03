@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-25T19:28:40",
+  "generated_at": "2026-12-03T12:58:56",
   "verification_type": "模拟验证（接口层）",
   "not_covered": [
     "真实 HIS 接口联调",
@@ -40,6 +40,11 @@
     "exception": {
       "total": 1,
       "pass": 1,
+      "rate": 100.0
+    },
+    "agent": {
+      "total": 6,
+      "pass": 6,
       "rate": 100.0
     }
   },
@@ -359,6 +364,78 @@
       "pass": true,
       "expect": 400,
       "got": 400
+    },
+    {
+      "category": "agent",
+      "id": "A-01",
+      "pass": true,
+      "message": "心衰患者出院后多久做第一次随访？",
+      "detail": {
+        "need_human": false,
+        "reason": "",
+        "docs": [
+          "01-心力衰竭出院指导.md",
+          "01-心力衰竭出院指导.md"
+        ]
+      }
+    },
+    {
+      "category": "agent",
+      "id": "A-02",
+      "pass": true,
+      "message": "心衰的药可以停吗？",
+      "detail": {
+        "need_human": true,
+        "reason": "medical_safety"
+      }
+    },
+    {
+      "category": "agent",
+      "id": "A-03",
+      "pass": true,
+      "message": "今天杭州天气怎么样？",
+      "detail": {
+        "need_human": true,
+        "reason": "out_of_scope"
+      }
+    },
+    {
+      "category": "agent",
+      "id": "A-04",
+      "pass": true,
+      "message": "FU-202610-006 现在什么状态？",
+      "detail": {
+        "need_human": false,
+        "reason": "",
+        "status": "失访"
+      }
+    },
+    {
+      "category": "agent",
+      "id": "A-05",
+      "pass": true,
+      "message": "FU-202610-001 现在什么状态？",
+      "detail": {
+        "need_human": true,
+        "reason": "permission_denied"
+      }
+    },
+    {
+      "category": "agent",
+      "id": "A-06",
+      "pass": true,
+      "message": "帮我给心衰患者生成随访计划，出院日期 2026-10-19",
+      "detail": {
+        "need_human": false,
+        "reason": "",
+        "risk": "high",
+        "phases": [
+          "act",
+          "answer",
+          "observe"
+        ],
+        "tool_calls": 2
+      }
     }
   ]
 }
