@@ -107,9 +107,11 @@
         <div class="field">用户名<input id="u" value="admin_qh" autocomplete="off"/></div>
         <div class="field">密码<input id="p" value="admin123" type="password"/></div>
         <button class="btn primary" id="loginBtn">登录</button>
+        <button class="btn" id="clearBtn" title="只清空当前登录账号的聊天记录，其他账号不受影响">清空聊天</button>
         <span class="status" id="loginStatus">未登录</span>
       </div>
       <div class="chips" id="chips"></div>
+      <div class="hint" id="histInfo" style="margin:2px 0 0"></div>
       <div class="chat" id="chat"></div>
       <div class="chips" id="qchips"></div>
       <div class="inputbar">
@@ -165,21 +167,51 @@ function renderChips(){
   });
 }
 
+// ---------- 聊天记录：按账号隔离，存浏览器 localStorage ----------
+const histKey = u => "aihw_chat_" + u;
+let messages = []; // 当前账号的消息：[{role, text, meta}]
+
+function loadHistory(u){
+  try{
+    const raw = localStorage.getItem(histKey(u));
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter(m => m && m.role && m.text) : [];
+  }catch(e){ return []; }
+}
+function saveHistory(){ if(user){ try{ localStorage.setItem(histKey(user.username), JSON.stringify(messages)); }catch(e){} } }
+
+function renderMessages(){
+  const box = $("chat"); box.innerHTML = "";
+  messages.forEach(m => {
+    const el = document.createElement("div"); el.className = "msg " + m.role; el.textContent = m.text;
+    if(m.meta){ const d = document.createElement("div"); d.className = "meta"; d.innerHTML = m.meta; el.appendChild(d); }
+    box.appendChild(el);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
 function addMsg(role, text, meta){
-  const m = document.createElement("div"); m.className="msg "+role; m.textContent=text;
-  if(meta){ const d=document.createElement("div"); d.className="meta"; d.innerHTML=meta; m.appendChild(d); }
+  messages.push({role, text, meta: meta || ""});
+  const m = document.createElement("div"); m.className = "msg " + role; m.textContent = text;
+  if(meta){ const d = document.createElement("div"); d.className = "meta"; d.innerHTML = meta; m.appendChild(d); }
   $("chat").appendChild(m); $("chat").scrollTop = $("chat").scrollHeight;
+  saveHistory();
 }
 
 async function login(){
-  $("loginStatus").textContent="登录中…"; $("loginStatus").className="status";
+  $("loginStatus").textContent="登录中…"; $("loginStatus").className="status"; $("histInfo").textContent="";
   try{
     const r = await fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...H},
       body:JSON.stringify({username:$("u").value,password:$("p").value})});
     const j = await r.json();
     if(!r.ok){ $("loginStatus").textContent="失败："+(j.detail||r.status); $("loginStatus").className="status err"; return; }
+    if(user) saveHistory();            // 先保存上一个账号的记录
     token = j.token; user = j;
+    localStorage.setItem("aihw_last_user", j.username);
+    messages = loadHistory(j.username); // 载入当前账号自己的历史
+    renderMessages();
     $("loginStatus").textContent = "已登录："+j.name+"（"+j.role_name+"）"; $("loginStatus").className="status ok";
+    $("histInfo").textContent = messages.length ? ("已载入该账号 "+messages.length+" 条历史记录") : "该账号暂无历史记录，开始提问吧";
     renderChips();
   }catch(e){ $("loginStatus").textContent="网络错误"; $("loginStatus").className="status err"; }
 }
@@ -188,29 +220,45 @@ async function send(){
   const q = $("q").value.trim(); if(!q) return;
   if(!token){ addMsg("bot","请先点「登录」再提问。"); return; }
   addMsg("user", q); $("q").value="";
-  addMsg("bot","思考中…");
+  const thinkIdx = messages.length; addMsg("bot","思考中…");
   try{
     const r = await fetch("/agent/chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...H},
       body:JSON.stringify({message:q})});
     const j = await r.json();
-    const last = $("chat").lastElementChild;
-    if(!r.ok){ last.textContent="出错："+(j.detail||r.status); last.querySelector(".meta")?.remove(); return; }
-    last.textContent = j.answer || "(无回答)";
-    const parts=[];
-    if(j.engine) parts.push('<span class="tag">'+j.engine+'</span>');
-    if(j.llm_calls!=null) parts.push("LLM 调用 "+j.llm_calls+" 次");
-    if(j.need_human) parts.push('<span style="color:var(--warn)">需人工：'+(j.reason||"")+"</span>");
-    let meta = parts.join(" · ");
-    if(j.sources && j.sources.length){ meta += '<div class="src">出处：'+j.sources.map(s=>typeof s==="string"?s:(s.title||s.doc||JSON.stringify(s))).join("；")+'</div>'; }
-    if(meta){ const d=document.createElement("div"); d.className="meta"; d.innerHTML=meta; last.appendChild(d); }
-  }catch(e){ const last=$("chat").lastElementChild; last.textContent="网络错误："+e; }
+    const bot = messages[thinkIdx];
+    if(!r.ok){ bot.text = "出错："+(j.detail||r.status); bot.meta = ""; }
+    else{
+      bot.text = j.answer || "(无回答)";
+      const parts=[];
+      if(j.engine) parts.push('<span class="tag">'+j.engine+'</span>');
+      if(j.llm_calls!=null) parts.push("LLM 调用 "+j.llm_calls+" 次");
+      if(j.need_human) parts.push('<span style="color:var(--warn)">需人工：'+(j.reason||"")+"</span>");
+      let meta = parts.join(" · ");
+      if(j.sources && j.sources.length){ meta += '<div class="src">出处：'+j.sources.map(s=>typeof s==="string"?s:(s.title||s.doc||JSON.stringify(s))).join("；")+'</div>'; }
+      bot.meta = meta;
+    }
+    saveHistory(); renderMessages();
+  }catch(e){
+    const bot = messages[thinkIdx]; bot.text = "网络错误："+e; bot.meta = "";
+    saveHistory(); renderMessages();
+  }
 }
 
 $("loginBtn").onclick = login;
 $("sendBtn").onclick = send;
+$("clearBtn").onclick = () => {
+  if(!user){ $("histInfo").textContent = "请先登录"; return; }
+  if(!confirm("清空当前账号（"+user.username+"）的聊天记录？其他账号的记录不受影响。")) return;
+  messages = []; localStorage.removeItem(histKey(user.username));
+  renderMessages(); $("histInfo").textContent = "已清空当前账号的聊天记录";
+};
 $("q").addEventListener("keydown", e=>{ if(e.key==="Enter") send(); });
 $("u").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 $("p").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
+
+// 记住上次登录的账号，方便下次直接登录并载入其历史
+const lastUser = localStorage.getItem("aihw_last_user");
+if(lastUser){ const acc = accounts.find(a=>a.u===lastUser); if(acc){ $("u").value=acc.u; $("p").value=acc.p; } }
 
 fetch("/health",{headers:H}).then(r=>r.json()).then(j=>{
   $("versionBadge").textContent = "v"+(j.version||"0.4.0");
