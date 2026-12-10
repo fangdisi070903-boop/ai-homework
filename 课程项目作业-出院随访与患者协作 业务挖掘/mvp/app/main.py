@@ -20,7 +20,10 @@
 from datetime import datetime
 from typing import Optional
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import agent, audit, auth, llm, rules, store
@@ -31,6 +34,15 @@ app = FastAPI(
     description="FDE 训练项目 · 清禾综合医院（课程模拟，数据虚构）",
     version="0.4.0",
 )
+
+
+_INDEX_HTML = Path(__file__).parent / "static" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    """产品首页（极简白风格 + 在线问答演示）；接口文档在 /docs。"""
+    return FileResponse(_INDEX_HTML, media_type="text/html")
 
 
 # ---------- 认证 ----------
