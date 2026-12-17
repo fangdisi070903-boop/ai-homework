@@ -66,6 +66,16 @@ def test_agent_out_of_scope(client):
     assert data["reason"] == "out_of_scope"
 
 
+def test_agent_empty_message_asks_for_input(client):
+    """空输入应提示补充问题，而不是当作域外问题转人工（缺陷 D2 的回归用例）。"""
+    headers = _login(client, "patient_li", "pat123")
+    data = _chat(client, headers, "   ")
+    assert data["reason"] == "empty_input"
+    assert data["need_human"] is False
+    assert "没有收到具体问题" in data["answer"]
+    assert data["sources"] == []
+
+
 def test_agent_followup_permission(client):
     nurse = _login(client, "nurse_zhou", "nurse123")
     ok = _chat(client, nurse, "FU-202610-006 现在什么状态？")

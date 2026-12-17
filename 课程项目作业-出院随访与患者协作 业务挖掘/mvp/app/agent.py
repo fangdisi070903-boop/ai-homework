@@ -632,11 +632,49 @@ def _run_llm(user: dict, message: str, session_id: str, context: Optional[dict])
     return _finalize(user, message, session_id, trace, response, merged_context)
 
 
+def _run_empty(user: dict, session_id: str, context: Optional[dict]) -> dict:
+    """空输入直接提示补充问题，不进入检索/模型，也不转人工（避免产生无意义工单）。"""
+    merged_context = _merge_context(session_id, context)
+    trace = {
+        "run_id": "run-" + uuid.uuid4().hex[:10],
+        "session_id": session_id,
+        "user": user["username"],
+        "role": user["role"],
+        "message": "",
+        "created_at": _now(),
+        "max_steps": MAX_STEPS,
+        "engine": "rule",
+        "model": "",
+        "llm_calls": 0,
+        "llm_error": "",
+        "plan": [{"step": 1, "tool": "intent_check", "why": "校验输入是否为空"}],
+        "steps": [],
+        "answer": None,
+        "tool_calls": 1,
+    }
+    trace["steps"].append({"step": 1, "phase": "act", "tool": "intent_check",
+                           "input": {"message": ""}, "at": _now()})
+    trace["steps"].append({"step": 1, "phase": "observe", "tool": "intent_check",
+                           "observation": {"ok": False, "reason": "empty_input"},
+                           "at": _now()})
+    response = {
+        "answer": "没有收到具体问题。请补充要咨询的内容，例如："
+                  "“心力衰竭患者出院后多久复查？”“我的随访任务有哪些？”“随访完成率怎么算？”。",
+        "sources": [],
+        "need_human": False,
+        "reason": "empty_input",
+        "data": {},
+    }
+    return _finalize(user, "", session_id, trace, response, merged_context)
+
+
 def run(user: dict, message: str, session_id: Optional[str] = None,
         context: Optional[dict] = None) -> dict:
     """统一入口：配置了 LLM 且问题在域内走模型；否则/失败时走规则引擎。"""
     message = (message or "").strip()
     session_id = session_id or ("sess-" + uuid.uuid4().hex[:8])
+    if not message:
+        return _run_empty(user, session_id, context)
     if llm.is_enabled() and not _precheck(message):
         try:
             return _run_llm(user, message, session_id, context)
