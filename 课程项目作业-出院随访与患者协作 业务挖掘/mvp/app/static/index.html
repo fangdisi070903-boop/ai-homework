@@ -78,15 +78,20 @@
 </div></header>
 
 <div class="wrap">
-  <div class="hero">
+  <div class="hero" id="landing">
     <span class="badge" id="versionBadge">v0.4.0</span>
     <h1>一句话，问清出院随访</h1>
     <p class="sub">FDE 九阶段训练项目 · 清禾综合医院（课程模拟，数据虚构）。规则 + LLM 双引擎智能体，带出处、可回放、涉药自动转人工。</p>
     <div class="cta">
-      <a class="btn primary" href="#demo">立即体验</a>
+      <button class="btn primary" id="enterBtn">立即体验</button>
       <a class="btn" href="/docs" target="_blank">查看接口</a>
     </div>
   </div>
+
+  <div id="app" hidden>
+    <div class="row" style="margin:0 0 10px">
+      <button class="btn" id="backBtn">← 返回首页</button>
+    </div>
 
   <section>
     <h2>能做什么</h2>
@@ -125,12 +130,13 @@
     <h2>验证与说明</h2>
     <p class="hint" id="healthInfo">读取中…</p>
     <div class="grid">
-      <div class="feat"><h3>pytest</h3><p>16 条回归测试通过</p></div>
+      <div class="feat"><h3>pytest</h3><p>17 条回归测试通过</p></div>
       <div class="feat"><h3>Harness</h3><p>35 / 35 评估用例通过</p></div>
       <div class="feat"><h3>评估类型</h3><p>模拟验证（接口层），未接真实 HIS</p></div>
       <div class="feat"><h3>LLM</h3><p>可选增强，默认规则引擎兜底</p></div>
     </div>
   </section>
+  </div>
 </div>
 
 <footer><div class="wrap">
@@ -255,6 +261,17 @@ $("clearBtn").onclick = () => {
 $("q").addEventListener("keydown", e=>{ if(e.key==="Enter") send(); });
 $("u").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 $("p").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
+
+// 首屏只保留「立即体验」，进入后才显示在线演示与说明
+function showView(enter){
+  $("landing").style.display = enter ? "none" : "";
+  $("app").hidden = !enter;
+  if(enter){ try{ location.hash = "demo"; }catch(e){} window.scrollTo(0,0); }
+  else { history.replaceState(null, "", location.pathname); }
+}
+$("enterBtn").addEventListener("click", ()=>showView(true));
+$("backBtn").addEventListener("click", ()=>showView(false));
+if(location.hash === "#demo") showView(true);
 
 // 记住上次登录的账号，方便下次直接登录并载入其历史
 const lastUser = localStorage.getItem("aihw_last_user");
