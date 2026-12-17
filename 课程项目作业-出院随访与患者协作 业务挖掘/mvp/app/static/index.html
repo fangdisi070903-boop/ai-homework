@@ -94,7 +94,6 @@
   .msg.user{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:5px}
   .msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
   .meta{font-size:11px;color:var(--muted);margin-top:6px}
-  .meta .tag{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:6px;background:#eef2ff;color:#3730a3;font-weight:600}
   .src{font-size:11px;color:var(--muted);margin-top:6px;border-top:1px dashed var(--line);padding-top:6px}
 
   .composer{flex:0 0 auto;padding:8px 14px 12px;border-top:1px solid var(--line);background:#fff}
@@ -150,7 +149,6 @@
 
   <section>
     <h2>能做什么</h2>
-    <p class="hint">所有接口可在「API 文档」里交互测试；下面的在线演示直连真实后端。</p>
     <div class="grid">
       <div class="feat"><h3>智能体问答</h3><p>plan→act→observe→answer，8 个工具，轨迹可回放</p></div>
       <div class="feat"><h3>知识库 RAG</h3><p>院内资料 BM25 检索 + 知识图谱，回答必带出处</p></div>
@@ -213,7 +211,6 @@
 
   <section>
     <h2>验证与说明</h2>
-    <p class="hint" id="healthInfo">读取中…</p>
     <div class="grid">
       <div class="feat"><h3>pytest</h3><p>18 条回归测试通过</p></div>
       <div class="feat"><h3>Harness</h3><p>35 / 35 评估用例通过</p></div>
@@ -275,13 +272,16 @@ function renderChips(){
 
 // ---------- 聊天记录：按账号隔离，存浏览器 localStorage ----------
 const histKey = u => "aihw_chat_" + u;
-let messages = []; // 当前账号的消息：[{role, text, meta}]
+let messages = []; // 当前账号的消息：[{role, text}]
 
 function loadHistory(u){
   try{
     const raw = localStorage.getItem(histKey(u));
     const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr.filter(m => m && m.role && m.text) : [];
+    // 只保留角色与正文：旧记录里的出处/引擎等附加信息不再展示
+    return Array.isArray(arr)
+      ? arr.filter(m => m && m.role && m.text).map(m => ({role: m.role, text: m.text}))
+      : [];
   }catch(e){ return []; }
 }
 function saveHistory(){ if(user){ try{ localStorage.setItem(histKey(user.username), JSON.stringify(messages)); }catch(e){} } }
@@ -290,16 +290,14 @@ function renderMessages(){
   const box = $("chat"); box.innerHTML = "";
   messages.forEach(m => {
     const el = document.createElement("div"); el.className = "msg " + m.role; el.textContent = m.text;
-    if(m.meta){ const d = document.createElement("div"); d.className = "meta"; d.innerHTML = m.meta; el.appendChild(d); }
     box.appendChild(el);
   });
   box.scrollTop = box.scrollHeight;
 }
 
-function addMsg(role, text, meta){
-  messages.push({role, text, meta: meta || ""});
+function addMsg(role, text){
+  messages.push({role, text});
   const m = document.createElement("div"); m.className = "msg " + role; m.textContent = text;
-  if(meta){ const d = document.createElement("div"); d.className = "meta"; d.innerHTML = meta; m.appendChild(d); }
   $("chat").appendChild(m); $("chat").scrollTop = $("chat").scrollHeight;
   saveHistory();
 }
@@ -353,19 +351,13 @@ async function send(){
       body:JSON.stringify({message:q})});
     const j = await readJSON(r);
     const bot = messages[thinkIdx];
-    if(!r.ok){ bot.text = "出错：HTTP "+r.status+(j.detail ? " · "+j.detail : (j.__raw ? " · "+j.__raw : "")); bot.meta = ""; }
+    if(!r.ok){ bot.text = "出错：HTTP "+r.status+(j.detail ? " · "+j.detail : (j.__raw ? " · "+j.__raw : "")); }
     else{
       bot.text = j.answer || "(无回答)";
-      const parts=[];
-      if(j.engine) parts.push('<span class="tag">'+j.engine+'</span>');
-      if(j.llm_calls!=null) parts.push("LLM 调用 "+j.llm_calls+" 次");
-      if(j.need_human) parts.push('<span style="color:var(--warn)">需人工：'+(j.reason||"")+"</span>");
-      let meta = parts.join(" · ");
-      bot.meta = meta;
     }
     saveHistory(); renderMessages();
   }catch(e){
-    const bot = messages[thinkIdx]; bot.text = "网络错误："+e; bot.meta = "";
+    const bot = messages[thinkIdx]; bot.text = "网络错误："+e;
     saveHistory(); renderMessages();
   }
 }
@@ -400,8 +392,7 @@ if(lastUser){ const acc = accounts.find(a=>a.u===lastUser); if(acc){ $("u").valu
 
 fetch("/health",{headers:H}).then(r=>r.json()).then(j=>{
   $("versionBadge").textContent = "v"+(j.version||"0.4.0");
-  $("healthInfo").textContent = "服务状态："+j.status+" · 知识块 "+j.kb_chunks+" · LLM "+(j.llm_enabled?"已启用（"+j.llm_model+"）":"未启用（规则引擎）");
-}).catch(()=>{ $("healthInfo").textContent="健康检查失败"; });
+}).catch(()=>{});
 
 renderChips();
 </script>
