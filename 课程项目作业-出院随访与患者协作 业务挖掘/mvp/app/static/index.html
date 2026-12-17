@@ -48,6 +48,23 @@
   .feat h3{margin:0 0 4px;font-size:15px}
   .feat p{margin:0;color:var(--muted);font-size:13px}
 
+  /* 系统介绍 */
+  .intro{max-width:760px;color:#374151;font-size:14.5px;margin:0 0 8px}
+  .intro b{color:var(--ink)}
+  .intro-list{margin:10px 0 22px;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;color:#374151}
+  .intro-list li{padding-left:18px;position:relative}
+  .intro-list li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.75}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .features .feat{padding:18px;display:flex;flex-direction:column;gap:6px}
+  .features .feat h3{font-size:15.5px;margin:0}
+  .features .feat p{margin:0;font-size:13px;line-height:1.65}
+  .features .feat .k{font-size:11.5px;color:#3730a3;background:#eef2ff;border-radius:6px;padding:2px 8px;align-self:flex-start;font-weight:600}
+  .features .feat .api{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:2px;word-break:break-all}
+  .stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .stack span{font-size:12px;color:#4b5563;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+  @media (max-width:800px){.features{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:540px){.features{grid-template-columns:1fr}}
+
   /* ---------- 在线演示：手机外壳（iPhone 尺寸 390×844，含边框 410×864） ---------- */
   [hidden]{display:none!important}
   .demo-stage{display:flex;justify-content:center;margin-top:4px}
@@ -149,11 +166,57 @@
 
   <section>
     <h2>能做什么</h2>
-    <div class="grid">
-      <div class="feat"><h3>智能体问答</h3><p>plan→act→observe→answer，8 个工具，轨迹可回放</p></div>
-      <div class="feat"><h3>知识库 RAG</h3><p>院内资料 BM25 检索 + 知识图谱，回答必带出处</p></div>
-      <div class="feat"><h3>四级权限</h3><p>管理员 / 医生 / 护士 / 患者，数据级鉴权与脱敏</p></div>
-      <div class="feat"><h3>医疗安全</h3><p>涉药红线优先拦截，域外问题直接转人工</p></div>
+    <p class="intro">面向出院患者的<b>随访协作智能体</b>：把「出院后该问什么、谁来问、问到什么程度算完成」变成可执行、可追溯的流程。护士用一句话拿到待随访任务与记录草稿，医生按病种生成随访计划，患者随时问清复查时间与居家注意事项，管理者看到符合质控口径的完成率。</p>
+    <ul class="intro-list">
+      <li>回答全部来自院内资料与随访记录，涉药调整、域外问题一律转人工，不做猜测</li>
+      <li>四种身份看到的数据与提示问题各不相同：患者只见本人随访单，护士限科室，管理员可查全院</li>
+      <li>每次问答都留执行轨迹与审计日志，可回放、可复核，便于质控与教学演示</li>
+    </ul>
+    <div class="features">
+      <div class="feat">
+        <span class="k">智能体</span>
+        <h3>一句话驱动多步执行</h3>
+        <p>按 plan → act → observe → answer 循环调度 8 个工具：红线检查、知识检索、随访单查询、计划生成、完成率统计、记录草稿、转人工，每步都有观测结果。</p>
+        <div class="api">POST /agent/chat · GET /agent/trace/{run_id}</div>
+      </div>
+      <div class="feat">
+        <span class="k">知识库</span>
+        <h3>RAG 检索 + 知识图谱</h3>
+        <p>院内出院指导与随访制度切分为 24 个知识块，BM25 检索叠加知识图谱补全事实，答案能定位到具体文档与小节。</p>
+        <div class="api">POST /qa · 出处随接口返回</div>
+      </div>
+      <div class="feat">
+        <span class="k">角色</span>
+        <h3>四种身份、四套口径</h3>
+        <p>同一问题，管理员看到统计口径与合规要求，医生看到风险分层与处置建议，护士看到执行动作，患者看到通俗说明与就医信号；推荐问题也随身份变化。</p>
+        <div class="api">POST /auth/login · permissions</div>
+      </div>
+      <div class="feat">
+        <span class="k">权限</span>
+        <h3>数据级鉴权与脱敏</h3>
+        <p>随访单按患者与科室隔离，越权查询直接拒绝并转人工；患者视图自动脱敏，对外交流一律使用 MRN 编号，操作全部留痕。</p>
+        <div class="api">GET /followups · 403 拦截</div>
+      </div>
+      <div class="feat">
+        <span class="k">业务</span>
+        <h3>随访计划与完成率</h3>
+        <p>按病种与出院日期生成随访日（高危 7 / 14 / 30 天）；未接通须填后续动作，记录只出草稿、写库需人工确认；完成率按质控办口径统计。</p>
+        <div class="api">POST /followups/plan · /records · /stats/completion</div>
+      </div>
+      <div class="feat">
+        <span class="k">安全</span>
+        <h3>红线前置、可测可回归</h3>
+        <p>剂量、停药、换药类问题在模型之前就被拦截并给出人工联系方式；无出处、超范围同样不猜测。默认规则引擎可离线复现，配置后走 LLM 并支持降级。</p>
+        <div class="api">need_human · GET /health · bash scripts/verify.sh</div>
+      </div>
+    </div>
+    <div class="stack">
+      <span>FastAPI + Pydantic</span>
+      <span>BM25 + 知识图谱</span>
+      <span>原生 JS 单页（无外部依赖）</span>
+      <span>Bearer Token 鉴权</span>
+      <span>pytest 18 · Harness 35</span>
+      <span>课程模拟数据，未接真实 HIS</span>
     </div>
   </section>
 
