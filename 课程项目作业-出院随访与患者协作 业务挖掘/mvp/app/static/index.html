@@ -215,7 +215,7 @@
     <h2>验证与说明</h2>
     <p class="hint" id="healthInfo">读取中…</p>
     <div class="grid">
-      <div class="feat"><h3>pytest</h3><p>17 条回归测试通过</p></div>
+      <div class="feat"><h3>pytest</h3><p>18 条回归测试通过</p></div>
       <div class="feat"><h3>Harness</h3><p>35 / 35 评估用例通过</p></div>
       <div class="feat"><h3>评估类型</h3><p>模拟验证（接口层），未接真实 HIS</p></div>
       <div class="feat"><h3>LLM</h3><p>可选增强，默认规则引擎兜底</p></div>
@@ -248,7 +248,14 @@ const accounts = [
   {label:"护士", u:"nurse_zhou", p:"nurse123"},
   {label:"患者", u:"patient_li", p:"pat123"},
 ];
-const quick = ["出院后多久复查？","我的随访任务有哪些？","3000 元的报销谁审批？","心衰患者饮食要注意什么？"];
+// 推荐问题按登录角色区分：同一问题在不同身份下也会得到不同口径的回答
+const quickByRole = {
+  admin: ["全院随访完成率是多少？","哪些病种需要纳入随访？","失联患者怎么处理？","随访数据隐私有哪些要求？"],
+  doctor: ["帮我给心衰患者生成随访计划，出院日期 2026-10-19","高危患者随访频次怎么定？","FU-202610-001 现在什么状态？","心衰患者出院后多久做第一次随访？"],
+  nurse: ["我的随访任务有哪些？","FU-202610-006 现在什么状态？","未接通的患者怎么记录？","心衰患者饮食要注意什么？"],
+  patient: ["出院后多久复查？","我的随访任务有哪些？","心衰患者饮食要注意什么？","体重涨了要不要去医院？"],
+};
+const quick = quickByRole.patient;
 
 function renderChips(){
   const box = $("chips"); box.innerHTML = "";
@@ -258,7 +265,8 @@ function renderChips(){
     box.appendChild(c);
   });
   const qb = $("qchips"); qb.innerHTML = "";
-  quick.forEach(q=>{
+  const list = (user && quickByRole[user.role]) || quick;
+  list.forEach(q=>{
     const c = document.createElement("span"); c.className="chip"; c.textContent=q;
     c.onclick = ()=>{ $("q").value=q; send(); };
     qb.appendChild(c);

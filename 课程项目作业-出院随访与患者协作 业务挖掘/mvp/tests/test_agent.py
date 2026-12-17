@@ -103,6 +103,32 @@ def test_agent_session_memory_and_trace_access(client):
     assert client.get("/agent/trace/run-not-exist", headers=headers).status_code == 404
 
 
+# ---------- 角色化回答：同一问题，不同身份给不同口径 ----------
+def test_agent_kb_answer_differs_by_role(client):
+    question = "心衰患者出院后多久做第一次随访？"
+    patient = _chat(client, _login(client, "patient_li", "pat123"), question)
+    nurse = _chat(client, _login(client, "nurse_zhou", "nurse123"), question)
+    doctor = _chat(client, _login(client, "doctor_wang", "doc123"), question)
+
+    # 事实与出处一致，表述与行动建议按角色区分
+    assert patient["sources"][0]["doc"] == nurse["sources"][0]["doc"] == doctor["sources"][0]["doc"]
+    assert patient["answer"].startswith("【患者版】")
+    assert nurse["answer"].startswith("【护士执行版】")
+    assert doctor["answer"].startswith("【医生版】")
+    assert len({patient["answer"], nurse["answer"], doctor["answer"]}) == 3
+
+
+def test_patient_guidance_prefers_discharge_docs(client):
+    headers = _login(client, "patient_li", "pat123")
+    # 制度类问题：患者仍可读到制度文档，但用患者版口径
+    policy = client.post("/qa", json={"question": "电话没接通算不算完成随访？"}, headers=headers).json()
+    assert policy["sources"][0]["doc"] == "04-随访制度与流程问答.md"
+    assert policy["answer"].startswith("【患者版】")
+    # 居家照护类问题：只给出院指导，不混入制度文档
+    care = client.post("/qa", json={"question": "心衰患者饮食要注意什么？"}, headers=headers).json()
+    assert care["sources"][0]["doc"] == "01-心力衰竭出院指导.md"
+
+
 # ---------- 真实 LLM 调用路径（本地 stub 服务，验证 HTTP + 工具调用闭环）----------
 @pytest.fixture
 def llm_stub(monkeypatch):

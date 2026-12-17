@@ -244,7 +244,7 @@ class QaIn(BaseModel):
 def qa(payload: QaIn, user: dict = Depends(current_user)):
     if not auth.can(user, "qa:use"):
         raise HTTPException(status_code=403, detail="无问答权限")
-    result = get_service().answer(payload.question)
+    result = get_service().answer(payload.question, role=user.get("role", ""))
     audit.log(
         user["username"], "qa", payload.question[:30],
         "need_human" if result["need_human"] else "answered",

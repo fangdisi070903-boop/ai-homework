@@ -193,7 +193,15 @@ def _tool_kb_search(user: dict, args: dict) -> dict:
     if not auth.can(user, "qa:use"):
         return {"ok": False, "code": 403, "reason": "permission_denied",
                 "message": "当前角色无问答权限"}
-    result = get_service().answer(args.get("question", ""))
+    # 患者按自己的随访单病种作答，避免把别的病种指导答给本人
+    disease_hint = ""
+    if user.get("role") == "patient":
+        for item in store.load_followups():
+            if auth.can_read_followup(user, item):
+                disease_hint = item.get("disease", "")
+                break
+    result = get_service().answer(args.get("question", ""), role=user.get("role", ""),
+                                 disease_hint=disease_hint)
     result["ok"] = True
     return result
 
