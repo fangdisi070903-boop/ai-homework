@@ -49,15 +49,17 @@
   .feat h3{margin:0 0 4px;font-size:15px}
   .feat p{margin:0;color:var(--muted);font-size:13px}
 
-  /* ---------- 在线演示：手机外壳（iPhone 尺寸 390×844） ---------- */
+  /* ---------- 在线演示：手机外壳（iPhone 尺寸 390×844，含边框 410×864） ---------- */
   [hidden]{display:none!important}
   .demo-stage{display:flex;justify-content:center;margin-top:4px}
-  .phone{position:relative;width:410px;aspect-ratio:410/864;max-height:calc(100vh - 56px);max-width:calc(100vw - 32px);
-    background:#0b1220;border-radius:56px;padding:10px;
+  .phone{--ph:min(864px, calc(100vh - 72px));
+    width:calc(var(--ph) * 0.47454);height:var(--ph);
+    background:#0b1220;border-radius:calc(var(--ph) * 0.0648);padding:calc(var(--ph) * 0.01157);
     box-shadow:0 30px 60px -24px rgba(15,23,42,.55),0 6px 18px rgba(15,23,42,.16),0 0 0 1px rgba(15,23,42,.6)}
-  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:112px;height:26px;
+  .notch{position:absolute;top:calc(var(--ph) * 0.01157);left:50%;transform:translateX(-50%);
+    width:27.3%;height:calc(var(--ph) * 0.0301);
     background:#0b1220;border-bottom-left-radius:16px;border-bottom-right-radius:16px;z-index:5}
-  .screen{position:relative;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:46px;overflow:hidden}
+  .screen{position:relative;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:calc(var(--ph) * 0.0532);overflow:hidden}
   .view{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden}
 
   .appbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
