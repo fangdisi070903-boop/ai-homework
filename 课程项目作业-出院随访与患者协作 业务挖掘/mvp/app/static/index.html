@@ -56,14 +56,16 @@
     width:calc(var(--ph) * 0.47454);height:var(--ph);
     background:#0b1220;border-radius:calc(var(--ph) * 0.0648);padding:calc(var(--ph) * 0.01157);
     box-shadow:0 30px 60px -24px rgba(15,23,42,.55),0 6px 18px rgba(15,23,42,.16),0 0 0 1px rgba(15,23,42,.6)}
-  .notch{position:absolute;top:calc(var(--ph) * 0.01157);left:50%;transform:translateX(-50%);
-    width:27.3%;height:calc(var(--ph) * 0.0301);
-    background:#0b1220;border-bottom-left-radius:16px;border-bottom-right-radius:16px;z-index:5}
+  .island{position:absolute;top:calc(var(--ph) * 0.0139);left:50%;transform:translateX(-50%);
+    width:32%;height:calc(var(--ph) * 0.0428);background:#000;border-radius:999px;z-index:6}
+  .island::after{content:"";position:absolute;right:11%;top:50%;transform:translateY(-50%);
+    width:calc(var(--ph) * 0.0104);height:calc(var(--ph) * 0.0104);border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#233047,#0b1220 70%);box-shadow:0 0 0 1px #05080f inset}
   .screen{position:relative;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:calc(var(--ph) * 0.0532);overflow:hidden}
   .view{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden}
 
   .appbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:38px 18px 11px;border-bottom:1px solid var(--line);background:#fff}
+    padding:calc(var(--ph) * 0.062) 18px 11px;border-bottom:1px solid var(--line);background:#fff}
   .app-title{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .app-title .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:middle}
   .app-tag{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
@@ -115,7 +117,7 @@
   @media (max-width:460px){
     .demo-stage{margin:0 -20px}
     .phone{width:100%;height:78vh;aspect-ratio:auto;max-height:none;max-width:none;border-radius:0;padding:0;box-shadow:none;background:#fff}
-    .notch{display:none}
+    .island{display:none}
     .screen{border-radius:0}
     .appbar{padding-top:14px}
     .home-bar{display:none}
@@ -164,8 +166,8 @@
     <p class="hint">点下方角色一键填充账号，登录后即可提问（四级权限可切换对比）。演示区按手机屏幕尺寸呈现。</p>
     <div class="demo-stage">
       <div class="phone">
-        <div class="notch"></div>
         <div class="screen">
+          <div class="island"></div>
           <!-- 登录页 -->
           <div class="view" id="loginView">
             <div class="appbar">
