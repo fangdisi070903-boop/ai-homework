@@ -237,6 +237,13 @@ const $ = id => document.getElementById(id);
 const H = {"bypass-tunnel-reminder":"1"}; // 公网隧道跳过确认页，本地无影响
 let token = null, user = null;
 
+// 容错解析：接口返回非 JSON（如静态托管的 404 页面）时给出可读原因，而不是笼统的「网络错误」
+async function readJSON(r){
+  const text = await r.text();
+  if(!text) return {};
+  try{ return JSON.parse(text); }catch(e){ return {__raw:text.replace(/\s+/g," ").slice(0,80)}; }
+}
+
 const accounts = [
   {label:"管理员", u:"admin_qh", p:"admin123"},
   {label:"医生", u:"doctor_wang", p:"doc123"},
@@ -296,8 +303,14 @@ async function login(){
   try{
     const r = await fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...H},
       body:JSON.stringify({username:$("u").value,password:$("p").value})});
-    const j = await r.json();
-    if(!r.ok){ $("loginStatus").textContent="失败："+(j.detail||r.status); $("loginStatus").className="status err"; return; }
+    const j = await readJSON(r);
+    if(!r.ok || !j.token){
+      let msg;
+      if(r.status === 404 || r.status === 403) msg = "接口不可用（HTTP "+r.status+"）：当前页面只连到静态托管，没连后端";
+      else if(!r.ok) msg = "登录失败：HTTP "+r.status+(j.detail ? " · "+j.detail : "");
+      else msg = "登录失败：返回内容异常（"+(j.__raw || "无 token")+"）";
+      $("loginStatus").textContent = msg; $("loginStatus").className = "status err"; return;
+    }
     if(user) saveHistory();            // 先保存上一个账号的记录
     token = j.token; user = j;
     localStorage.setItem("aihw_last_user", j.username);
@@ -308,7 +321,10 @@ async function login(){
     $("loginView").hidden = true;      // 登录成功 → 进入聊天页
     $("chatView").hidden = false;
     renderChips();
-  }catch(e){ $("loginStatus").textContent="网络错误"; $("loginStatus").className="status err"; }
+  }catch(e){
+    $("loginStatus").textContent = "连不上后端："+(e && e.message ? e.message : e)+"（请用 http://127.0.0.1:8000 或公网完整应用打开，不要直接双击 html 文件）";
+    $("loginStatus").className = "status err";
+  }
 }
 
 // 切换账号：回到登录页
@@ -329,9 +345,9 @@ async function send(){
   try{
     const r = await fetch("/agent/chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...H},
       body:JSON.stringify({message:q})});
-    const j = await r.json();
+    const j = await readJSON(r);
     const bot = messages[thinkIdx];
-    if(!r.ok){ bot.text = "出错："+(j.detail||r.status); bot.meta = ""; }
+    if(!r.ok){ bot.text = "出错：HTTP "+r.status+(j.detail ? " · "+j.detail : (j.__raw ? " · "+j.__raw : "")); bot.meta = ""; }
     else{
       bot.text = j.answer || "(无回答)";
       const parts=[];
