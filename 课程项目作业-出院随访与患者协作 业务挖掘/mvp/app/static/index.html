@@ -43,6 +43,7 @@
   .status.ok{color:var(--ok)}
   .status.err{color:var(--err)}
 
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
   .feat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
   .feat h3{margin:0 0 4px;font-size:15px}
@@ -132,6 +133,11 @@
     </div>
   </div>
 
+  <div id="app" hidden>
+  <div class="row" style="margin:22px 0 0">
+    <button class="btn" id="backBtn">← 返回首页</button>
+  </div>
+
   <section>
     <h2>能做什么</h2>
     <p class="hint">所有接口可在「API 文档」里交互测试；下面的在线演示直连真实后端。</p>
@@ -197,6 +203,7 @@
       <div class="feat"><h3>LLM</h3><p>可选增强，默认规则引擎兜底</p></div>
     </div>
   </section>
+  </div>
 </div>
 
 <footer><div class="wrap">
@@ -322,10 +329,17 @@ $("q").addEventListener("keydown", e=>{ if(e.key==="Enter") send(); });
 $("u").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 $("p").addEventListener("keydown", e=>{ if(e.key==="Enter") login(); });
 
-// 「立即体验」跳到在线演示（其他内容仍在本页）
-$("enterBtn").addEventListener("click", ()=>{
-  $("demo").scrollIntoView({behavior:"smooth", block:"start"});
-});
+// 首屏只显示「立即体验」，点进去才展开其他板块
+function showView(enter){
+  $("landing").style.display = enter ? "none" : "";
+  $("app").hidden = !enter;
+  window.scrollTo(0,0);
+  if(enter){ try{ location.hash = "demo"; }catch(e){} }
+  else { history.replaceState(null, "", location.pathname); }
+}
+$("enterBtn").addEventListener("click", ()=>showView(true));
+$("backBtn").addEventListener("click", ()=>showView(false));
+if(location.hash === "#demo") showView(true);
 
 // 记住上次登录的账号，方便下次直接登录并载入其历史
 const lastUser = localStorage.getItem("aihw_last_user");
