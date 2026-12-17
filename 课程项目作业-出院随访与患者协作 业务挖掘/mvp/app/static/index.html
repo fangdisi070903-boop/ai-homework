@@ -361,7 +361,6 @@ async function send(){
       if(j.llm_calls!=null) parts.push("LLM 调用 "+j.llm_calls+" 次");
       if(j.need_human) parts.push('<span style="color:var(--warn)">需人工：'+(j.reason||"")+"</span>");
       let meta = parts.join(" · ");
-      if(j.sources && j.sources.length){ meta += '<div class="src">出处：'+j.sources.map(s=>typeof s==="string"?s:(s.title||s.doc||JSON.stringify(s))).join("；")+'</div>'; }
       bot.meta = meta;
     }
     saveHistory(); renderMessages();
