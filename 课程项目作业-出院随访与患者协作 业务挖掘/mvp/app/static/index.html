@@ -49,28 +49,36 @@
   .feat h3{margin:0 0 4px;font-size:15px}
   .feat p{margin:0;color:var(--muted);font-size:13px}
 
-  /* ---------- 在线演示：手机外壳 ---------- */
+  /* ---------- 在线演示：手机外壳（iPhone 尺寸 390×844） ---------- */
+  [hidden]{display:none!important}
   .demo-stage{display:flex;justify-content:center;margin-top:4px}
-  .phone{position:relative;width:392px;height:760px;max-height:82vh;background:#0b1220;border-radius:46px;padding:10px;
+  .phone{position:relative;width:410px;aspect-ratio:410/864;max-height:calc(100vh - 56px);max-width:calc(100vw - 32px);
+    background:#0b1220;border-radius:56px;padding:10px;
     box-shadow:0 30px 60px -24px rgba(15,23,42,.55),0 6px 18px rgba(15,23,42,.16),0 0 0 1px rgba(15,23,42,.6)}
-  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:112px;height:22px;
-    background:#0b1220;border-bottom-left-radius:14px;border-bottom-right-radius:14px;z-index:5}
-  .screen{position:relative;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:36px;overflow:hidden}
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:112px;height:26px;
+    background:#0b1220;border-bottom-left-radius:16px;border-bottom-right-radius:16px;z-index:5}
+  .screen{position:relative;height:100%;display:flex;flex-direction:column;background:#fff;border-radius:46px;overflow:hidden}
+  .view{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden}
 
   .appbar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:34px 16px 10px;border-bottom:1px solid var(--line);background:#fff}
-  .app-title{font-weight:700;font-size:15px}
+    padding:38px 18px 11px;border-bottom:1px solid var(--line);background:#fff}
+  .app-title{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .app-title .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:middle}
-  .app-tag{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+  .app-tag{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .linkbtn{font-family:inherit;font-size:12.5px;color:var(--muted);background:none;border:0;padding:4px 2px;cursor:pointer}
+  .linkbtn:hover{color:var(--ink)}
 
-  .login{flex:0 0 auto;padding:10px 14px 12px;border-bottom:1px solid var(--line);background:#fff}
-  .login .row{display:flex;gap:8px}
-  .login .row + .row{margin-top:8px}
-  .login input{height:40px;font-size:14px;padding:8px 10px}
-  .login .btn{height:40px;font-size:13.5px;flex:1}
-  .login .btn.ghost{flex:0 0 92px}
+  /* 登录页 */
+  .login-body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:11px;padding:0 24px 30px;overflow-y:auto}
+  .login-body h3{margin:0 0 2px;font-size:20px;letter-spacing:-.2px}
+  .login-body .lead{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+  .field input{height:46px;font-size:15px;padding:10px 13px}
+  .login-body .btn.primary{height:46px;font-size:15px;width:100%;margin-top:4px}
+  .login-body .status{text-align:center;font-size:12px}
+  .login-body .chips{justify-content:center;margin-top:4px}
 
-  .screen-body{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;padding:10px 14px 0}
+  .screen-body{flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;padding:8px 16px 0}
   .chips{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto}
   .chip{font-size:12.5px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;color:var(--muted);white-space:nowrap}
   .chip:hover{border-color:var(--ink);color:var(--ink)}
@@ -78,7 +86,7 @@
   .hist{font-size:11.5px;color:var(--muted);margin:8px 0 0}
 
   .chat{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px;padding:12px 0;margin:0}
-  .chat:empty::before{content:"登录后开始提问，回答会带上知识库出处。";color:var(--muted);font-size:13px;text-align:center;margin:auto;max-width:220px;line-height:1.7}
+  .chat:empty::before{content:"开始提问吧，回答会带上知识库出处。";color:var(--muted);font-size:13px;text-align:center;margin:auto;max-width:220px;line-height:1.7}
   .msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
   .msg.user{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:5px}
   .msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
@@ -104,7 +112,7 @@
 
   @media (max-width:460px){
     .demo-stage{margin:0 -20px}
-    .phone{width:100%;height:78vh;border-radius:0;padding:0;box-shadow:none;background:#fff}
+    .phone{width:100%;height:78vh;aspect-ratio:auto;max-height:none;max-width:none;border-radius:0;padding:0;box-shadow:none;background:#fff}
     .notch{display:none}
     .screen{border-radius:0}
     .appbar{padding-top:14px}
@@ -156,38 +164,46 @@
       <div class="phone">
         <div class="notch"></div>
         <div class="screen">
-          <div class="appbar">
-            <div class="app-title"><span class="dot"></span>随访助手</div>
-            <span class="app-tag">演示环境</span>
-          </div>
-
-          <div class="login">
-            <div class="row">
-              <input id="u" value="admin_qh" placeholder="用户名" autocomplete="off"/>
-              <input id="p" value="admin123" type="password" placeholder="密码"/>
+          <!-- 登录页 -->
+          <div class="view" id="loginView">
+            <div class="appbar">
+              <div class="app-title"><span class="dot"></span>随访助手</div>
+              <span class="app-tag">演示环境</span>
             </div>
-            <div class="row">
+            <div class="login-body">
+              <h3>登录演示账号</h3>
+              <p class="lead">先登录再提问。聊天记录按账号独立保存在本机浏览器。</p>
+              <div class="field">用户名<input id="u" value="admin_qh" placeholder="用户名" autocomplete="off"/></div>
+              <div class="field">密码<input id="p" value="admin123" type="password" placeholder="密码"/></div>
               <button class="btn primary" id="loginBtn">登录</button>
-              <button class="btn ghost" id="clearBtn" title="只清空当前登录账号的聊天记录，其他账号不受影响">清空聊天</button>
+              <div class="status" id="loginStatus">未登录</div>
+              <div class="chips" id="chips"></div>
             </div>
-            <div class="status" id="loginStatus">未登录</div>
+            <div class="home-bar"><span></span></div>
           </div>
 
-          <div class="screen-body">
-            <div class="chips" id="chips"></div>
-            <div class="hist" id="histInfo"></div>
-            <div class="chat" id="chat"></div>
-          </div>
-
-          <div class="composer">
-            <div class="qchips" id="qchips"></div>
-            <div class="inputbar">
-              <input id="q" placeholder="问点什么，例如：多久复查？" autocomplete="off"/>
-              <button class="btn primary" id="sendBtn">发送</button>
+          <!-- 聊天页 -->
+          <div class="view" id="chatView" hidden>
+            <div class="appbar">
+              <div class="app-title"><span class="dot"></span><span id="whoami">随访助手</span></div>
+              <div class="row" style="gap:12px;flex-wrap:nowrap">
+                <button class="linkbtn" id="clearBtn" title="只清空当前登录账号的聊天记录，其他账号不受影响">清空</button>
+                <button class="linkbtn" id="switchBtn">切换账号</button>
+              </div>
             </div>
+            <div class="screen-body">
+              <div class="hist" id="histInfo"></div>
+              <div class="chat" id="chat"></div>
+            </div>
+            <div class="composer">
+              <div class="qchips" id="qchips"></div>
+              <div class="inputbar">
+                <input id="q" placeholder="问点什么，例如：多久复查？" autocomplete="off"/>
+                <button class="btn primary" id="sendBtn">发送</button>
+              </div>
+            </div>
+            <div class="home-bar"><span></span></div>
           </div>
-
-          <div class="home-bar"><span></span></div>
         </div>
       </div>
     </div>
@@ -283,11 +299,23 @@ async function login(){
     localStorage.setItem("aihw_last_user", j.username);
     messages = loadHistory(j.username); // 载入当前账号自己的历史
     renderMessages();
-    $("loginStatus").textContent = "已登录："+j.name+"（"+j.role_name+"）"; $("loginStatus").className="status ok";
+    $("whoami").textContent = j.name;
     $("histInfo").textContent = messages.length ? ("已载入该账号 "+messages.length+" 条历史记录") : "该账号暂无历史记录，开始提问吧";
+    $("loginView").hidden = true;      // 登录成功 → 进入聊天页
+    $("chatView").hidden = false;
     renderChips();
   }catch(e){ $("loginStatus").textContent="网络错误"; $("loginStatus").className="status err"; }
 }
+
+// 切换账号：回到登录页
+$("switchBtn").onclick = () => {
+  if(user) saveHistory();
+  token = null;
+  $("chatView").hidden = true;
+  $("loginView").hidden = false;
+  $("loginStatus").textContent = "未登录"; $("loginStatus").className = "status";
+  $("histInfo").textContent = "";
+};
 
 async function send(){
   const q = $("q").value.trim(); if(!q) return;
