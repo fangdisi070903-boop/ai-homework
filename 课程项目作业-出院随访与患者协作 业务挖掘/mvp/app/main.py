@@ -22,7 +22,7 @@ from typing import Optional
 
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -51,10 +51,18 @@ class LoginIn(BaseModel):
     password: str
 
 
-def current_user(authorization: Optional[str] = Header(default=None)) -> dict:
-    token = None
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(" ", 1)[1].strip()
+def current_user(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+) -> dict:
+    # 公网网关会注入自己的 Authorization（sit_...），并非本应用的 token。
+    # 因此优先使用 query 参数里的 token；没有时才回退到 header。
+    token = request.query_params.get("token")
+    if not token and authorization and authorization.lower().startswith("bearer "):
+        cand = authorization.split(" ", 1)[1].strip()
+        # 本应用 token 形如 base64.base64.hex（3 段）；网关 token 只有 1 段
+        if cand.count(".") == 2:
+            token = cand
     user = auth.user_by_token(token)
     if not user:
         audit.log("anonymous", "auth", "-", "deny", "缺少或无效 token")
