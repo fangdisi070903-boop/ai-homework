@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T13:06:20",
+  "generated_at": "2026-12-17T14:13:29",
   "verification_type": "模拟验证（接口层）",
   "not_covered": [
     "真实 HIS 接口联调",
