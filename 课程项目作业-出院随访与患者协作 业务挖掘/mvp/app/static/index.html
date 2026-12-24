@@ -348,7 +348,7 @@ async function send(){
   addMsg("user", q); $("q").value="";
   const thinkIdx = messages.length; addMsg("bot","思考中…");
   try{
-    const r = await fetch("/agent/chat",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...H},
+    const r = await fetch("/agent/chat?token="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...H},
       body:JSON.stringify({message:q})});
     const j = await readJSON(r);
     const bot = messages[thinkIdx];
